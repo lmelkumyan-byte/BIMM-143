@@ -1,0 +1,193 @@
+---
+title: "Class - 08"
+author: "Lilit Melkumyan- TSS: 200070809"
+format: pdf
+editor: visual
+toc: TRUE 
+---
+ 
+## Background
+
+The goal of this mini-project is for you to explore a complete analysis using the unsupervised learning techniques covered in class.
+
+We will analyze a biopsy data set from fine needle aspiration (FNA) of breast mass.
+
+## Data Import
+
+The data is made avaulave as a CSV file for downoad. We can read this with the `read.csv()` function:
+```{r}
+wisc.df<-read.csv('WisconsinCancer.csv', row.names=1)
+```
+
+Save the expert "diagnosis" for use later when we have our results from 
+
+```{r}
+diagnosis<-wisc.df$diagnosis
+wisc.data<-wisc.df[ ,-1]
+head(wisc.data, 3)
+```
+Exploratory Analysis 
+
+>Q1. How many observations are in this dataset?
+
+There are 569 observations in this dataset.
+
+>Q2. How many of the observations have a malignant diagnosis?
+
+There are about 212 observations with malignant diagnosis.
+
+>Q3. How many variables/features in the data are suffixed with _mean?
+
+There are 10 features that end with _mean. 
+
+
+```{r}
+sum(wisc.df$diagnosis =="M")
+```
+```{r}
+table(wisc.df$diagnosis)
+```
+
+```{r}
+colnames(wisc.data)
+```
+
+## Principal component Analysis 
+
+Before we do any analysis like PCA we most likely want to "scale" our data so certain columns with large ranges of valuesdo not dominate just vecause of their units i.e. we set `scale=TRUE`
+
+```{r}
+wisc.pr <-prcomp(wisc.data,scale=TRUE)
+```
+
+Summary of results - i.e. how well are our PCs doing in terms of the variance they capture?
+
+```{r}
+summary(wisc.pr)
+```
+>Q4. From your results, what proportion of the original variance is captured by the first principal component (PC1)?
+
+The first components are required to describe 70% of the original variance.  
+
+>Q5. How many principal components (PCs) are required to describe at least 70% of the original variance in the data?
+
+3 total principal components are needed to explain at least 70% of variance. PC1, PC2, PC3 explain around 72.64%
+
+
+>Q6. How many principal components (PCs) are required to describe at least 90% of the original variance in the data?
+
+Seven principal components are required to describe at least 90% of the original variance in the data.
+
+```{r}
+biplot(wisc.pr)
+```
+>Q7. What stands out to you about this plot? Is it easy or difficult to understand? Why?
+
+The biplot is very difficult to interpret since there are so many data and labels that overlap. We can't identify patterns between these variables.
+
+```{r}
+library(ggplot2)
+
+ggplot(wisc.pr$x) + 
+  aes(PC1, PC2, col=as.factor(diagnosis)) +
+  geom_point()
+                        
+```
+
+>Q9. For the first principal component, what is the component of the loading vector (i.e. wisc.pr$rotation[,1]) for the feature concave.points_mean? This tells us how much this original feature contributes to the first PC. Are there any features with larger contributions than this one?
+
+the loading value for concave.points_mean is -0.2608538. This has the biggest contribution to PC1. No other feature has a larger contribution.
+
+```{r}
+wisc.pr$rotation["concave.points_mean",1]
+sort(abs(wisc.pr$rotation[1]), decreasing=TRUE)
+```
+
+## Hierarchical Clustering
+
+```{r}
+wisc.hclust<-hclust(dist(scale(wisc.data)))
+plot(wisc.hclust)
+abline(h=17, col="red", lty=2)
+```
+>Q10. Using the plot() and abline() functions, what is the height at which the clustering model has 4 clusters?
+
+The hierarchical clustering model produces 4 clusters at approximately height 17, just like the red dashed line shows.  
+
+```{r}
+data.dist<-dist(scale(wisc.data))
+wisc.ward<-hclust(data.dist, method="ward.D2")
+plot(wisc.ward,labels=FALSE)
+```
+>Q.12. Which method gives your favorite results for the same data.dist dataset? Explain your reasoning.
+
+My favorite method is ward.D2 because it has more organized clusters as it minimizes variation in each group.  
+
+## Combining methods
+
+But we can use our new "better" PC axis/variables, rather than the original variables to do clustering. I other words use the PCA results as input to Hierarchical Clusterin:
+
+
+```{r}
+#Use first 4 PCs
+d<-dist(wisc.pr$x[,1:4])
+wisc.pr.hclust<-hclust(d,method="ward.D2")
+plot(wisc.pr.hclust, labels=FALSE)
+```
+
+```{r}
+grps<-cutree(wisc.pr.hclust, k=2)
+table(grps)
+```
+
+```{r}
+table(diagnosis)
+```
+
+Cross-table to show how many b and M reside in each of my two clusters:
+
+```{r}
+table(diagnosis,grps)
+```
+>Q13. How well does the newly created hclust model with two clusters separate out the two “M” and “B” diagnoses?
+
+The model separates the 2 diagnosis well.Cluster one contains malignant samples, while cluster 2 contains benign samples. But, there are still some accuracies with the separations. 
+
+```{r}
+# Original Hierarchical Clustering
+wisc.hclust.clusters<-cutree(wisc.hclust, k=4)
+table(wisc.hclust.clusters,diagnosis)
+
+```
+>Q14. How well do the hierarchical clustering models you created in the previ- ous sections (i.e. without first doing PCA) do in terms of separating the diag- noses? Again, use the table() function to compare the output of each model
+(wisc.hclust.clusters and wisc.pr.hclust.clusters) with the vector contain- ing the actual diagnoses.
+
+The PCA model has some overlap, but it is able to separate 2 groups that show a clear separation between bening and malignant samples. 
+
+FP:6
+TP:165
+TN:351
+FN: 47
+
+Sensitivity: TP/(TP+FN)
+Specificity: TN(TN+FP)
+
+## Prediction
+
+Here we read new FNA from UM medical school 
+
+```{r}
+new<-read.csv("new-samples-CSV")
+npc<-predict(wisc.pr, newdata=new)
+```
+
+```{r}
+plot(wisc.pr$x[,1:2], col=grps)
+points(npc[,1], npc[,2], col="blue", pch=16, cex=3)
+text(npc[,1], npc[,2], c(1,2), col="white")
+```
+>Q16. Which of these new patients should we prioritize for follow up based on your results?
+
+I think I would prioritize patient 2 since their position on the PCA plot is much closer to malignant samples. Patient 1 is close to benign samples, so we should require more evalutation on patient 2. 
+
+

@@ -1,0 +1,142 @@
+---
+title: "Class 15: AWS BLAST Analysis"
+author: "Lilit Melkumyan - TSS: 200070809"
+format: html
+editor: visual
+toc: TRUE
+---
+
+Nano is a simple text editor. 
+Some key UNIX commands include 
+
+- pwd: Print Working Dir (where are we)
+- cd: Change Directory (move around)
+- ls: list files in current Dir 
+- mkdir: Make a new Dir (new folder)
+- less: Pager to displayed/read txt.files (q to exit)
+
+> Q. Can you list out all files in your Downloads?
+ls ~/Downloads/*.pdf
+> Q. Can I create a new dir in my ~Downloads dir called pdfs
+mkdir ~/Downloads/pdfs
+>Q. Can I move all of my downloaded pdf files to my new pdfs dir (i.e. tidy up all my PDF files...)
+
+Change the permissions on our AWS keyfile:
+
+chmod 400 "~/Downloads/Bimm143_lilitm.pem"
+
+KEY="/Users/lilitmelkumyan/Downloads/Bimm143_lilitm.pem"
+SERVER = "ubuntu@ec2-54-149-81-77.us-west-2.compute.amazonaws.com"
+
+#Connect to remote machine
+ssh -i $KEY $SERVER
+
+> Q1. What does the star character accomplish in gunzip *.faa.gz command here? Ask Barry, or your class neighbor, if you are not sure!
+
+Wild card, matches anything ending in .faa.gz which allows the command to uncompress all the files instead of us individually uncompressing them.
+
+>Q2.  How many sequences are in this mouse.1.protein.faa file? Hint: Try using grep to figure this out…
+
+There are 57055 sequences in this file. 
+
+> Q3. What happens if you run the above head command without the > mm-first.fa part?
+
+Without the > mm-first.fa part, the first 11 lines of the file would have been displayed on the terminal and not saved as a new file. 
+
+> Q4. What happens if you were to use two ‘>’ symbols (i.e. >> mm-first.fa)?
+
+Using >>> WOuld add output at the end of the already existing file and not replacing what is already in there.  
+
+> Q5. How would you determine how many sequences are in the mm-second.fa file?
+
+I used the grep -c "^>" mm-second.fa function to be able to count the lines that start with > because each of the protein sequences begin with that symbol. The file has 95 sequences.
+
+
+> Q6. From reading your results into R how many alignments did we generate statistics for in total?
+
+```{r}
+res <- read.delim("~/Desktop/class15/mm-second.x.zebrafish.tsv",
+                  header = FALSE)
+
+colnames(res) <- c("qseqid", "sseqid", "pident",
+                   "length", "mismatch", "gapopen",
+                   "qstart", "qend", "sstart",
+                   "send", "evalue", "bitscore")
+nrow(res)
+```
+We generated statistics for a total of 52447 allignments. I got this by using the nrow(res) function. 
+
+## Distribution of bitscore values 
+
+> Q7. Using the ggplot2 package make a histogram of the bitscore values. What do you notice here? Recall that larger bitscores are better. What are the 6 number summary statistics of these bitscore values?
+
+```{r}
+
+library(ggplot2)
+
+ggplot(res, aes(x = bitscore)) +
+  geom_histogram(bins = 30) +
+  labs(title = "Distribution of BLAST Bitscores",
+       x = "Bitscore",
+       y = "Count")
+
+```
+
+```{r}
+summary(res$bitscore)
+```
+
+
+Most of the bitscores fall arounf 200-250. There areonly scarce amount of allignments that have high bitscores. The higher values how a long tail throughout the distribution. We know that the higher bitscores tell us about high score matches that are less common and therefore show better allignments. 
+
+
+## Percent Idenitity vs Bitscores
+
+> Q8. From a new plot determine if there is a straightforward relationship between percent identity (pident) and bitscore (bitscore) for the alignments we generated (i.e. a plot of pident vs bitscore)?
+
+```{r}
+
+ggplot(res, aes(x = pident, y = bitscore)) +
+  geom_point(alpha = 0.3) +
+  labs(title = "Percent Identity vs. Bitscore",
+       x = "Percent Identity (%)",
+       y = "Bitscore")
+
+```
+
+We can see that there is an increase in bitscore as the percent identity is increasing. However, it is hard to tell the relationship here. The points are too spread out, which suggests that there could also be other factors that could affect the bitscore, like the allignment length.
+
+## Bitscore and Allignment Length 
+
+> Q9. Finally, generate the following plot with associated trend line?
+
+```{r}
+
+ggplot(res, aes(x = pident * length, y = bitscore)) +
+  geom_point(alpha = 0.2) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  labs(title = "Bitscore vs. Percent Identity and Alignment Length",
+       x = "Percent Identity × Alignment Length",
+       y = "Bitscore")
+
+```
+Now we can see that there is a strong positive relationship between the bitscore and the percent identity multiplied by the alignment length. The bitscore goes up with the increasing values. We can also track the red line to see a much more clear of a relationship which couldn't be said about the previous one.
+
+>Q10. Can you generate a similar plot with -log(evalue) on the y-axis? Why do we typically work with -log values in this case? Note that an E-value of exactly 0 gives Inf here, so those points will be dropped from your plot.
+
+```{r}
+
+ggplot(subset(res, evalue > 0),
+       aes(x = pident * length, y = -log(evalue))) +
+  geom_point(alpha = 0.2) +
+  geom_smooth(method = "lm", se = FALSE, color = "red") +
+  labs(title = "Negative Log E-value vs. Alignment Score",
+       x = "Percent Identity × Alignment Length",
+       y = "-log(E-value)")
+
+```
+The graph is showing us strong positive relationship between percent identity multiplied by alignment length and the (-) log value of the E-value.We use 0log since E values are often very small and this way it is easier to visualize them. The smaller e-values show more significant matches so the higher negative log values would represent significant alignments. Of course we don't include the zero values since then we would just get infinity.
+
+
+
+
