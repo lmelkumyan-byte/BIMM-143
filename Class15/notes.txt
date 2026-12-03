@@ -1,0 +1,39 @@
+Nano is a simple text editor. 
+Some key UNIX commands include 
+
+- pwd: Print Working Dir (where are we)
+- cd: Change Directory (move around)
+- ls: list files in current Dir 
+- mkdir: Make a new Dir (new folder)
+- less: Pager to displayed/read txt.files (q to exit)
+> Q. Can you list out all files in your Downloads?
+ls ~/Downloads/*.pdf
+> Q. Can I create a new dir in my ~Downloads dir called pdfs
+mkdir ~/Downloads/pdfs
+>Q. Can I move all of my downloaded pdf files to my new pdfs dir (i.e. tidy up all my PDF files...)
+
+Change the permissions on our AWS keyfile:
+
+chmod 400 "~/Downloads/Bimm143_lilitm.pem"
+
+KEY="/Users/lilitmelkumyan/Downloads/Bimm143_lilitm.pem"
+SERVER = "ubuntu@ec2-54-149-81-77.us-west-2.compute.amazonaws.com"
+
+#Connect to remote machine
+ssh -i $KEY $SERVER
+
+> Q1. What does the star character accomplish in gunzip *.faa.gz command here? Ask Barry, or your class neighbor, if you are not sure!
+
+Wild card, matches anything ending in .faa.gz which allows the command to uncompress all the files instead of us individually uncompressing them.
+
+>Q2.  How many sequences are in this mouse.1.protein.faa file? Hint: Try using grep to figure this out…
+There are 57055 sequences in this file. 
+
+> Q3. What happens if you run the above head command without the > mm-first.fa part?
+Without the > mm-first.fa part, the first 11 lines of the file would have been displayed on the terminal and not saved as a new file. 
+
+> Q4. What happens if you were to use two ‘>’ symbols (i.e. >> mm-first.fa)?
+Using >>> WOuld add output at the end of the already existing file and not replacing what is already in there.  
+
+> Q5. How would you determine how many sequences are in the mm-second.fa file?
+I used the grep -c "^>" mm-second.fa function to be able to count the lines that start with > because each of the protein sequences begin with that symbol. The file has 95 sequences.
