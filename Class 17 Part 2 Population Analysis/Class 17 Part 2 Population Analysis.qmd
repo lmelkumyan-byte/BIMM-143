@@ -1,0 +1,46 @@
+---
+title: "Class 17 Part 2 Population Analysis"
+author: "Lilit Melkumyan - TSS:20070809"
+format: pdf
+editor: visual
+toc: TRUE
+---
+
+## Sample Size and Median Expression Levels
+
+
+```{r}
+data <- read.table("https://bioboot.github.io/bggn213_W19/class-material/rs8067378_ENSG00000172057.6.txt",
+                   header = TRUE)
+
+head(data)
+```
+
+```{r}
+#Sample size of each genotype group
+table(data$geno)
+# Median Expression for each genotype group
+tapply(data$exp, data$geno, median)
+```
+> Q13: Read this file into R and determine the sample size for each genotype and their
+corresponding median expression levels for each of these genotypes.
+
+The A/A genotype has 108 samples. There is a median expression of about 31.25. The A/G genotype has 233 samples with median expression of 25.06. On the other hand, the G/G genotype has 121 samples with median expression of about 20.07. 
+
+## Expression by Genotype
+
+```{r}
+boxplot(exp ~ geno, data = data,
+        col = c("salmon", "green", "skyblue"),
+        xlab = "Genotype",
+        ylab = "ORMDL3 Expression",
+        main = "Gene Expression by Genotype")
+```
+
+> Q14: Generate a boxplot with a box per genotype, what could you infer from the relative expression value between A/A and G/G displayed in this plot? Does the SNP effect the expression of ORMDL3?
+
+
+As we can see, the boxplot portrays that the A/A genotype has the highest ORMDL3 expression. On the other hand, the G/G genotype has the lowest expression. The A/G genotype has an intermediate expression level. We can assume that the G allele of rs8067378 us connected with the decreased ORMDL3 expression. 
+
+
+ 
