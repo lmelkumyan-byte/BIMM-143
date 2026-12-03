@@ -1,0 +1,257 @@
+---
+title: "Class 14: Pathway Analysis from RNA-Seq Results"
+author: "Lilit Melkumyan - TSS: 200070809"
+format: pdf
+editor: visual
+toc: TRUE
+---
+
+We have two CSV inputs:
+
+```{r}
+metaFile <- "GSE37704_metadata.csv"
+countFile <- "GSE37704_featurecounts.csv"
+
+# Import metadata and take a peek
+colData = read.csv(metaFile, row.names=1)
+head(colData)
+```
+
+```{r}
+# Import countdata
+countData = read.csv(countFile, row.names=1)
+head(countData)
+```
+
+```{r}
+# Note we need to remove the odd first $length col
+countData <- as.matrix(countData[, colnames(countData) !="length"])
+head(countData)
+```
+
+```{r}
+countData <- countData[rowSums(countData)>0, ]
+head(countData)
+```
+
+```{r}
+ncol(countData)
+nrow(colData)
+identical(colnames(countData), rownames(colData))
+```
+
+> Q. Do CountData and colData match?
+
+At first the data does not match since countData has an extra column fixed as "lenght". When I removed removed the column the datasets turned into 6 matching samples.
+
+```{r}
+library(DESeq2)
+```
+
+```{r}
+dds<-DESeqDataSetFromMatrix(countData=countData,
+                             colData=colData,
+                             design=~condition)
+dds
+```
+
+```{r}
+dds<-DESeq(dds)
+res<-results(dds)
+head(res)
+```
+
+```{r}
+summary(res)
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(res) +
+  aes(log2FoldChange, -log(padj)) + 
+  geom_point()
+```
+
+```{r}
+mycols<-rep("gray", nrow(res))
+
+mycols[! is.na(res$log2FoldChange) &
+         abs(res$log2FoldChange) > 2] <-"blue"
+
+mycols[is.na(res$padj) | res$padj > 0.01] <- "gray"
+
+ggplot(res) + 
+  aes(log2FoldChange, -log(padj)) +
+  geom_point(color=mycols) + 
+  xlab("Log2(FoldChange)") +
+  ylab("-Log(Adjusted P-value)") +
+  geom_vline(xintercept=c(-2,2)) +
+  geom_hline(yintercept=-log(0.01))
+```
+
+## Adding Gene Annotation
+
+```{r}
+library(AnnotationDbi)
+library(org.Hs.eg.db)
+
+columns(org.Hs.eg.db)
+
+```
+
+```{r}
+res$symbol <- mapIds(org.Hs.eg.db,
+                     keys = rownames(res),
+                     keytype="ENSEMBL",
+                     column="SYMBOL",
+                     multiVals= "first")
+head(res)
+```
+
+```{r}
+res$entrez<- mapIds(org.Hs.eg.db,
+                    keys = rownames(res),
+                    keytype="ENSEMBL",
+                    column="ENTREZID",
+                    multiVals= "first")
+head(res)
+```
+
+```{r}
+res$name <-mapIds(org.Hs.eg.db,
+                  keys=rownames(res),
+                  keytype="ENSEMBL",
+                  column="GENENAME",
+                  multiVals="first")
+head(res, 10)
+```
+
+```{r}
+res<-res[order(res$padj), ]
+
+write.csv(res, file="deseq_results.csv")
+
+head(res)
+```
+
+## Pathway Analysis:
+
+```{r}
+library(pathview)
+library(gage)
+library(gageData)
+
+```
+
+```{r}
+data(kegg.sets.hs)
+data(sigmet.idx.hs)
+
+kegg.sets.hs<-kegg.sets.hs[sigmet.idx.hs]
+
+head(kegg.sets.hs, 3)
+```
+
+```{r}
+foldchanges <- res$log2FoldChange
+
+names(foldchanges)<- res$entrez
+
+head(foldchanges)
+```
+
+```{r}
+keggres<- gage(foldchanges, gsets=kegg.sets.hs)
+
+attributes(keggres)
+```
+
+```{r}
+head(keggres$less)
+```
+
+```{r}
+pathview(gene.data=foldchanges,
+         pathway.id="hsa04110")
+```
+
+```{r}
+file.exists("hsa04110.pathview.png")
+```
+
+```{r}
+knitr::include_graphics("hsa04110.pathview.png")
+```
+
+```{r}
+keggrespathways<- rownames(keggres$greater)[1:5]
+
+keggresids <- substr(keggrespathways, start=1, stop=8)
+
+keggresids
+```
+
+```{r}
+pathview(gene.data=foldchanges,
+         pathway.id=keggresids,
+         species="hsa")
+```
+
+```{r}
+up.files<- paste0(keggresids, ".pathview.png")
+
+knitr::include_graphics(up.files)
+
+```
+
+```{r}
+down.ids<-substr(rownames(keggres$less)[1:5], 1, 8)
+down.ids
+```
+
+```{r}
+for (pid in down.ids) {
+  pathview(gene.data=foldchanges, pathway.id=pid, species ="hsa")
+}
+```
+
+```{r}
+down.files<-paste0(down.ids, ".pathview.png")
+knitr::include_graphics(down.files)
+```
+
+## Gene Ontology
+
+```{r}
+data(go.sets.hs)
+data(go.subs.hs)
+
+gobpsets<-go.sets.hs[go.subs.hs$BP]
+
+gobpres<- gage(foldchanges, gsets=gobpsets)
+
+lapply(gobpres,head)
+```
+
+This GO analysis shows that the upregulated biological processes portrayed cell adhesion and the development of epithelium. On the other hand, downgraded processes can be directly related to the cell cycle and cell divisions.
+
+## Reactome
+
+```{r}
+sig_genes<- res[res$padj<=0.05 & !is.na(res$padj),"symbol"]
+
+print(paste("Total number of significant genes:", length(sig_genes)))
+```
+
+```{r}
+write.table(sig_genes,
+            file="significant_genes.txt",
+            row.names=FALSE,
+            col.names=FALSE,
+            quote=FALSE)
+```
+
+> Q. What are the reactome results and how do they compare with KEGG?
+
+The most significant pathway in the Reactome website was Cell Cycle, Mitotic, with a p-value of 1.48x10\^-5. This is very similar to my own results where I got the downregulated pathway, since cell cyle was at the top. However, there could be some difference since Reactome and KEGG tend to use statistical probabilities that are not the exact same as well as gene groupings.

@@ -1,0 +1,464 @@
+---
+title: "Class 11: AlphaFold analysis"
+author: "Lilit Melkumyan - TSS: 200070809"
+format: pdf
+editor: visual
+toc: TRUE
+---
+
+## Background
+
+We ran 3 AlphaFold 2 predictions,
+
+- HIV-PR_monomer
+- HIV_PR_dimer
+- My find a-gene protein sequence
+
+Here we analyze the resulting models and make some diagnostic plots that inform on model realibility
+
+## 1. HIV-PR Monomer
+
+```{r}
+list.files(path="HIV_monomer_5b519",
+           full.names=F,
+           pattern=".pdb")
+```
+
+```{r}
+results_dir<-"HIV_monomer_5b519"
+
+pdb_files<- list.files(path=results_dir,
+                        pattern="\\.pdb$",
+                       full.names=TRUE)
+basename(pdb_files)
+
+```
+
+```{r}
+library(bio3d)
+
+pdbs<- pdbaln(pdb_files, fit=TRUE, exefile="msa")
+pdbs
+```
+
+```{r}
+pdbs<-pdbaln(pdb_files, fit=TRUE, exefile="msa")
+pdbs
+```
+
+### RMSD
+
+Calculate RMSF - how far apart each amino-acid is acorss all 5 Alpha-fold
+
+```{r}
+rd<-rmsd(pdbs, fit=TRUE)
+
+range(rd)
+
+```
+
+```{r}
+library(pheatmap)
+
+colnames(rd)<-paste0("m", 1:5)
+rownames(rd)<-paste0("m", 1:5)
+
+pheatmap(rd)
+```
+
+```{r}
+rf<-rmsf(pdbs$xyz)
+plot(rf)
+```
+
+### Residue conservation
+
+read the AF MSA
+
+```{r}
+aln_file<-list.files(path="HIV_monomer_5b519",
+                     pattern=".a3m$",
+                     full.names=TRUE)
+aln_file
+```
+
+```{r}
+aln<- read.fasta(aln_file[1], to.upper=TRUE)
+
+dim(aln$ali)
+```
+
+```{r}
+sim<-conserv(aln)
+```
+
+```{r}
+plot(sim,typ="h")
+```
+
+```{r}
+con<-consensus(aln, cutoff=0.9)
+
+con$seq
+```
+
+```{r}
+query_seq<- paste(aln$ali[1,], collapse="")
+model_seq<-paste(pdbs$ali[1,], collapse="")
+
+query_seq
+model_seq
+```
+
+```{r}
+identical(gsub("-", "", query_seq), model_seq)
+```
+
+```{r}
+m1.pdb<- read.pdb(pdb_files[1])
+
+length(unique(m1.pdb$atom$resno))
+```
+
+```{r}
+occ<- vec2resno(sim[1:90], m1.pdb$atom$resno)
+
+write.pdb(m1.pdb, o=occ, file="m1_conserv.pdb")
+```
+
+### AF scores (pLDDT & PAE score plots)
+
+```{r}
+plotb3(pdbs$b[1,], typ="l", lwd=2)
+
+points(pdbs$b[2,], typ="l", col="red")
+points(pdbs$b[3,], typ="l", col="blue")
+points(pdbs$b[4,], typ="l", col="darkgreen")
+points(pdbs$b[5,], typ="l", col="orange")
+```
+
+
+## 2.HIV-PR Dimer
+
+```{r}
+results_dir<- "HIV_dimer_23119"
+
+pdb_files<-list.files(path=results_dir,
+                      pattern="\\.pdb$",
+                      full.names=TRUE)
+
+basename(pdb_files)
+```
+```{r}
+library(bio3d)
+
+pdbs<-pdbaln(pdb_files, fit=TRUE, exefile="msa")
+
+pdbs
+```
+
+## RMSD
+
+```{r}
+rd<-rmsd(pdbs, fit=TRUE)
+
+range(rd)
+```
+```{r}
+library(pheatmap)
+
+colnames(rd)<- paste0("m", 1:5)
+rownames(rd)<-paste0("m", 1:5)
+
+pheatmap(rd)
+```
+
+## RMSF
+
+```{r}
+rf<-rmsf(pdbs$xyz)
+plot(rf)
+abline(v=99, col="gray")
+```
+```{r}
+core<- core.find(pdbs)
+
+core.inds<-print(core, vol=0.5)
+
+xyz<-pdbfit(pdbs, core.inds,
+            outpath="corefit_structures")
+```
+
+```{r}
+rf<-rmsf(xyz)
+
+plotb3(rf, ylab="RMSF")
+
+abline(v=99, col="gray")
+```
+
+### Residue Conservation
+
+```{r}
+aln_file<-list.files(path=results_dir,
+                     pattern=".a3m$",
+                     full.names=TRUE)
+
+aln_file
+```
+
+```{r}
+aln<- read.fasta(aln_file[1], to.upper=TRUE)
+
+dim(aln$ali)
+```
+
+```{r}
+sim<-conserv(aln)
+```
+
+```{r}
+plotb3(sim[1:99], ylab="Conservation Score")
+```
+
+```{r}
+con<-consensus(aln, cutoff=0.9)
+
+con$seq
+```
+```{r}
+dimer.pdb<- read.pdb(pdb_files[1])
+
+occ<-vec2resno(c(sim[1:99], sim[1:99]),
+               dimer.pdb$atom$resno)
+
+write.pdb(dimer.pdb, o=occ,
+          file="dimer_conserv.pdb")
+```
+
+
+### AF scores(pLDDT & PAE score plots)
+
+```{r}
+plotb3(pdbs$b[1,], typ="l", lwd=2)
+
+points(pdbs$b[2,], type="l", col="red")
+points(pdbs$b[3,], type="l", col="blue")
+points(pdbs$b[4,], type="l", col="darkgreen")
+points(pdbs$b[5,], type="l", col="orange")
+
+abline(v=100, col="gray")
+
+```
+
+```{r}
+library(jsonlite)
+
+pae_files<- list.files(path=results_dir,
+                       pattern="scores_rank_.*\\.json$",
+                       full.names=TRUE)
+basename(pae_files)
+```
+
+```{r}
+pae1<- read_json(pae_files[1],
+                 simplifyVector=TRUE)
+
+pae5<- read_json(pae_files[5],
+                 simplifyVector=TRUE)
+
+pae1$max_pae
+pae5$max_pae
+```
+
+```{r}
+plot.dmat(pae1$pae,
+          xlab="Residue Posiition (i)",
+          ylab="Residue Position (j)",
+          grid.col="black",
+          zlim=c(0,30))
+```
+
+```{r}
+plot.dmat(pae5$pae, 
+          xlab="Residue Position (i)",
+          ylab="Residue Position (j)",
+          grid.col="black",
+          zlim=c(0,30))
+```
+
+
+## 3. My Find-A-Gene Sequence
+
+```{r}
+results_dir<- "test_81cb2"
+
+pdb_files<-list.files(path=results_dir,
+                      pattern="\\.pdb$",
+                      full.names=TRUE)
+
+basename(pdb_files)
+```
+
+
+## RMSD
+
+```{r}
+library(bio3d)
+
+pdbs<-pdbaln(pdb_files, fit=TRUE, exefile="msa")
+
+pdbs
+```
+
+```{r}
+rd<-rmsd(pdbs, fit = TRUE)
+
+range(rd)
+```
+
+```{r}
+library(pheatmap)
+
+colnames(rd)<-paste0("m", 1:5)
+rownames(rd)<- paste0("m", 1:5)
+
+pheatmap(rd)
+```
+
+
+## RMSF
+
+```{r}
+rf<- rmsf(pdbs$xyz)
+
+plotb3(rf, ylab="RMSF")
+```
+
+
+### Residue Conservation
+
+```{r}
+aln_file<- list.files(path=results_dir,
+                      pattern="\\.a3m$",
+                      full.names=TRUE)
+
+aln_file
+```
+
+```{r}
+a3m<- readLines(aln_file[1])
+a3m<- a3m[!grepl("^#", a3m)]
+
+headers<-grep("^>", a3m)
+
+seqs<-vapply(seq_along(headers), function(i) {
+  start<-headers[i] + 1
+  end<- if (i<length(headers)) headers[i+1]-1 else length(a3m)
+  paste(a3m[start:end], collapse="")
+}, character(1))
+
+seqs<- gsub("[a-z.]", "", seqs)
+
+writeLines(
+  as.vector(rbind(paste0(">seq", seq_along(seqs)), seqs)),
+  "RBP4_clean_msa.fasta"
+)
+
+aln<- read.fasta("RBP4_clean_msa.fasta", to.upper=TRUE)
+
+dim(aln$ali)
+
+```
+
+```{r}
+sim<-conserv(aln)
+```
+
+```{r}
+plotb3(sim, ylab="Conservation Score")
+```
+
+```{r}
+con<-consensus(aln,cutoff=0.6)
+
+con$seq
+```
+
+```{r}
+query_seq<-paste(aln$ali[1,], collapse="")
+model_seq<-paste(pdbs$ali[1,], collapse="")
+
+identical(query_seq, model_seq)
+```
+
+```{r}
+m1.pdb<- read.pdb(pdb_files[1])
+
+length(unique(m1.pdb$atom$resno))
+```
+
+```{r}
+occ<-vec2resno(sim, m1.pdb$atom$resno)
+
+write.pdb(m1.pdb, o=occ,
+          file="RBP4_conserv.pdb")
+```
+
+### AF scores(pLDDT & PAE score plots)
+
+```{r}
+plotb3(pdbs$b[1,], typ="l", lwd=2)
+
+points(pdbs$b[2,], type="l", col="red")
+points(pdbs$b[3,], type="l", col="blue")
+points(pdbs$b[4,], type="l", col="darkgreen")
+points(pdbs$b[5,], type="l", col="orange")
+```
+
+
+### AF scores (pLDDT & PAE score plots)
+
+```{r}
+library(jsonlite)
+
+pae_files<-list.files(path=results_dir,
+                      pattern="scores_rank_.*\\.json$",
+                      full.names=TRUE)
+
+basename(pae_files)
+```
+```{r}
+pae1<-read_json(pae_files[1], simplifyVector=TRUE)
+
+pae5<-read_json(pae_files[5], simplifyVector=TRUE)
+
+pae1$max_pae
+pae5$max_pae
+```
+
+```{r}
+plot.dmat(pae1$pae,
+          xlab="Residue Position (i)",
+          ylab="residue Position (j)",
+          grid.col="black",
+          zlim=c(0,30))
+```
+
+```{r}
+plot.dmat(pae5$pae,
+          xlab="Residue Position(i)",
+          ylab="Residue Position (j)",
+          grid.col="black",
+          zlim=c(0,30))
+```
+
+```{r}
+cons_pos<- which(con$seq !="-")
+cons_pos
+```
+
+### RBP4 Protein Structure Visualization
+
+![RBP4 Protein Structure Visualization](RBP4_CONSERV.PDB.png)
+
