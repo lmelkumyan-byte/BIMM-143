@@ -1,0 +1,251 @@
+---
+title: "Class 19: Pertusis Mini-Project"
+author: "Lilit Melkumyan - TSS: 200070809"
+format: html
+editor: visual
+---
+
+## Background 
+
+Pertusis, also lmnpw as whooping vough, is a highly contagious respiratory disease caused by the bacterium ~*Bordetella pertussis*. It is characterized by severe coughing fits that can last for weeks and can be particularly dangerous for infants and young children. 
+
+Vaccination has significantly reducded the incidents of pertusis, but outbreaks still occur, especially in areas with low vaccination coverage. 
+
+## Case numbers over time
+
+The CDC tracks Pertusis case numbers in the US since the 1920s.
+
+>Q1. Using either the archival file (pertussis.csv)or the most recent data on the NNDSS assign the CDC pertussis case number data to a data frame called cdc and use ggplot to make a plot of cases numbers over time.
+
+
+```{r}
+cdc <- read.csv("pertussis.csv")
+cdc
+```
+
+
+
+```{r}
+library(readr)
+
+cdc <-read_csv("pertussis.csv")
+
+
+library(ggplot2)
+
+ggplot(cdc) +
+  aes(Year, Cases) + 
+  geom_line()
+```
+
+
+
+
+> Q2. Using the ggplot geom_vline() function add lines to your previous plot for the 1948 introduction of the wP vaccine (DTP) and the 1992 switch to aP vaccine (DTaP), along with the roll-out of “booster shots” in 2005 (Tdap). See example in the hint below. What do you notice?
+
+
+```{r}
+ggplot(cdc) +
+  aes(Year, Cases) +
+  geom_line() +
+  geom_vline(xintercept=2020, col="gray") +
+  geom_vline(xintercept=1948, col="blue") +
+  geom_vline(xintercept=1992, col="red") +
+  geom_vline(xintercept=2005, col="green")
+```
+
+> Q3. Describe what happened after the introduction of the aP vaccine? Do you have a possible explanation for the observed trend?
+
+## The OMI PB Project
+
+
+OMI-PB makes all their data available via a JSON. We can read thisinto R with the 
+
+
+```{r}
+library(jsonlite)
+
+subject <- read_json("https://www.cmi-pb.org/api/v5_1/subject",
+                     simplifyVector=TRUE)
+head(subject)
+```
+
+
+> Q. How many "subjects" i.e. people are in this study?
+
+```{r}
+nrow(subject)
+```
+
+>Q. How many wP and aP individuals are in the dataset?
+
+```{r}
+table(subject$infancy_vac)
+```
+
+>Q. What about biological_sex breakdwon?
+
+```{r}
+table(subject$biological_sex)
+```
+
+>Q. What about race and biological_sex breakdown? Is this representative of US population 
+
+
+```{r}
+table(subject$race, subject$biological_sex)
+```
+
+
+```{r}
+specimen <- read_json("https://www.cmi-pb.org/api/v5_1/specimen",
+                      simplifyVector=TRUE)
+
+head(specimen)
+```
+
+We need to "join" or merge/link these two tables the full info we need about the specimens collected and who 
+
+```{r}
+library(dplyr)
+
+meta <-inner_join(subject,specimen)
+head(meta)
+```
+
+```{r}
+dim(meta)
+```
+
+## Antibody Data 
+
+```{r}
+titer<-read_json("https://www.cmi-pb.org/api/v5_1/plasma_ab_titer",
+                  simplifyVector=TRUE)
+head(titer)
+```
+
+One more "join" to merge these data with all the and specimens:
+
+```{r}
+abdata <- inner_join(titer, meta)
+dim(abdata)
+```
+
+```{r}
+head(abdata)
+```
+
+>Q. How many specimens (i.e. entries in abdata) do we have for each isotype?
+
+```{r}
+table(abdata$isotype)
+```
+
+## Examine IgG Ab titer levels
+
+We can use **dplyr** and the `filter()` function to focus on IgG only: 
+
+```{r}
+igg <- abdata |>
+  filter(isotype == "IgG")
+head(igg)
+```
+
+```{r}
+ggplot(igg) +
+  aes(MFI_normalised, antigen) +
+  geom_boxplot()
+```
+
+> Q13. Complete the following code to make a summary boxplot of Ab titer levels (MFI) for all antigens:
+
+```{r}
+ggplot(igg) +
+  aes(MFI_normalised, antigen) +
+  geom_boxplot() +
+  xlim(0,75) +
+facet_wrap(vars(visit), nrow=2)
+```
+
+> Q14. What antigens show differences in the level of IgG antibody titers recognizing them over time? Why these and not others?
+
+We can attempt to examine the differencew between wP and aP
+
+```{r}
+ggplot(igg) +
+  aes(MFI_normalised, antigen, col=infancy_vac) +
+  geom_boxplot()
+
+```
+
+```{r}
+igg |>
+ggplot() +
+  aes(MFI_normalised, antigen, col=infancy_vac ) +
+  geom_boxplot(show.legend = FALSE) + 
+  xlim(0,75) +
+  facet_wrap(vars(infancy_vac, visit), nrow=2)
+```
+
+```{r}
+igg |>
+  filter(visit<9) |>
+  ggplot() +
+  aes (MFI_normalised, antigen, col=infancy_vac) +
+  geom_boxplot() +
+  xlim(0,75) +
+  facet_wrap(vars(visit), nrow=2)
+```
+
+
+There is not a clear difference in Ab response between wP and aP primed individuals. It is the same key antigen levels that are changing over time...
+
+>Q15. Filter to pull out only two specific antigens for analysis and create a boxplot for each. You can chose any you like. Below I picked a “control” antigen (***OVA***, that is not in our vaccines) and a clear antigen of interest (***FIM2/3***, one of the key virulence factors produced by the bacterium B. pertussis).
+
+```{r}
+igg |>
+  filter(antigen %in% c("FIM2/3", "OVA")) |>
+  filter(visit %in% c(1:8)) |>
+  ggplot() +
+    aes(MFI_normalised, antigen, col=infancy_vac) +
+    geom_boxplot() +
+    facet_wrap(vars(visit), nrow=2)
+```
+
+> Q. Can you make a plo with a smooth trend that shows a difference in the levels and duration. 
+
+## RNASeq Data
+
+We can obtain RNA-Seq 
+
+```{r}
+url<- "https://www.cmi-pb.org/api/v2/rnaseq?versioned_ensembl_gene_id=eq.ENSG00000211896.7"
+  
+rna <- read_json(url, simplifyVector=TRUE)
+head(rna)
+```
+
+We need to join this with our medtadata just like we did for our antibody data before
+
+```{r}
+ssrna <-inner_join(rna,meta)
+```
+
+> Q18.
+
+```{r}
+ggplot(ssrna) +
+  aes(visit, tpm, group=subject_id) +
+  geom_point() +
+  geom_line(alpha=0.2) +
+  geom_vline(xintercept=4, col="blue", lty=2)
+```
+
+
+> Q19.: Change your last plot to use x axis of planned_day_relative_to_boost and filter to include only days less than 100. What do you notice about the expression of this gene (i.e. when is it at it’s maximum level)?
+
+> Q20. Does this pattern in time match the trend of antibody titer data? If not, why not? What peaks first gene expression or antibody levels?
+
+> [Bonus Q]. Can you make the same plot for the Col13 gene? Any difference between aP and wP?
+
