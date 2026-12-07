@@ -14,4 +14,4 @@ My Classwork for [BIMM143 at UC San Diego](https://bioboot.github.io/bimm143_F26
 - Class 15: [Essential UNIX for bioinformatics](Class15/Class15.html)
 - Class 16: [Analyzing sequencing data in the cloud](Class%2016%3A%20Analyzing%20sequecing%20data%20in%20the%20cloud/Class16.html)
 - Class 17: [Genome informatics and high throughput sequencing](Class%2017%20Part%202%20Population%20Analysis/Class%2017%20Part%202%20Population%20Analysis.html)
-- Class 19: [Project: Investigating pertussis resurgence mini-project](https://github.com/lmelkumyan-byte/BIMM-143/blob/main/Class%2019%3A%20Mini%20Project%3A%20Investigating%20Pertussis%20Resurgence/Class%2019-%20Mini%20Project.html)
+- Class 19: [Project: Investigating pertussis resurgence mini-project](https://lmelkumyan-byte.github.io/BIMM-143/Class%2019%3A%20Mini%20Project%3A%20Investigating%20Pertussis%20Resurgence/Class%2019-%20Mini%20Project.html)
